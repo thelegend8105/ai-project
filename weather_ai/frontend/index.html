@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyCast — AI Weather Predictions</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── Animated background ─────────────────────────────────────────────── -->
+  <div class="sky-bg">
+    <div class="cloud c1"></div>
+    <div class="cloud c2"></div>
+    <div class="cloud c3"></div>
+    <div class="aurora"></div>
+  </div>
+
+  <!-- ── App wrapper ─────────────────────────────────────────────────────── -->
+  <div class="app">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <span class="logo-icon">⛅</span>
+        <span class="logo-text">SkyCast<sup>AI</sup></span>
+      </div>
+      <p class="tagline">LSTM-powered weather forecasting</p>
+    </header>
+
+    <!-- ── Search & Controls ─────────────────────────────────────────────── -->
+    <section class="controls-card card">
+      <div class="search-row">
+        <div class="input-wrap">
+          <span class="input-icon">🌍</span>
+          <input
+            id="cityInput"
+            type="text"
+            placeholder="Enter city name…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <button id="btnFetch"   class="btn btn-primary"   onclick="handleFetch()">
+          <span class="btn-icon">⬇</span> Fetch Data
+        </button>
+        <button id="btnTrain"   class="btn btn-secondary" onclick="handleTrain()" disabled>
+          <span class="btn-icon">🧠</span> Train Model
+        </button>
+        <button id="btnPredict" class="btn btn-accent"    onclick="handlePredict()" disabled>
+          <span class="btn-icon">🔮</span> Predict
+        </button>
+      </div>
+
+      <!-- Pipeline status bar -->
+      <div class="pipeline">
+        <div class="step" id="step-fetch">
+          <div class="step-dot"></div>
+          <span>1. Fetch Data</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step-train">
+          <div class="step-dot"></div>
+          <span>2. Train LSTM</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step-predict">
+          <div class="step-dot"></div>
+          <span>3. Predict</span>
+        </div>
+      </div>
+
+      <!-- Toast notification -->
+      <div id="toast" class="toast hidden"></div>
+    </section>
+
+    <!-- ── Current Weather ───────────────────────────────────────────────── -->
+    <section id="currentSection" class="current-section hidden">
+      <div class="section-label">CURRENT CONDITIONS</div>
+      <div class="current-grid">
+        <div class="current-card card primary-card">
+          <div class="current-city" id="currentCity">—</div>
+          <div class="current-date" id="currentDate">—</div>
+          <div class="current-temp" id="currentTemp">—°</div>
+          <div class="current-range" id="currentRange">—</div>
+        </div>
+        <div class="stat-card card">
+          <div class="stat-icon">💧</div>
+          <div class="stat-label">Precipitation</div>
+          <div class="stat-value" id="statPrecip">—</div>
+          <div class="stat-unit">mm</div>
+        </div>
+        <div class="stat-card card">
+          <div class="stat-icon">💨</div>
+          <div class="stat-label">Wind Speed</div>
+          <div class="stat-value" id="statWind">—</div>
+          <div class="stat-unit">km/h</div>
+        </div>
+        <div class="stat-card card">
+          <div class="stat-icon">📈</div>
+          <div class="stat-label">Model MAE</div>
+          <div class="stat-value" id="statMAE">—</div>
+          <div class="stat-unit">°C</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Forecast Cards ─────────────────────────────────────────────────── -->
+    <section id="forecastSection" class="forecast-section hidden">
+      <div class="section-label">3-DAY AI FORECAST</div>
+      <div class="forecast-grid" id="forecastGrid">
+        <!-- Injected by JS -->
+      </div>
+    </section>
+
+    <!-- ── Charts ────────────────────────────────────────────────────────── -->
+    <section id="chartSection" class="chart-section hidden">
+      <div class="charts-row">
+
+        <div class="chart-card card">
+          <div class="chart-header">
+            <div class="chart-title">Temperature History &amp; Forecast</div>
+            <div class="chart-sub">30-day max / min with 3-day prediction</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="tempChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card card">
+          <div class="chart-header">
+            <div class="chart-title">Training Loss Curve</div>
+            <div class="chart-sub">Train vs validation loss per epoch</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="lossChart"></canvas>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Training Log ───────────────────────────────────────────────────── -->
+    <section id="logSection" class="log-section hidden card">
+      <div class="section-label">MODEL TRAINING REPORT</div>
+      <div id="logContent" class="log-content"></div>
+    </section>
+
+    <!-- ── Loading overlay ───────────────────────────────────────────────── -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+        <div class="loading-msg" id="loadingMsg">Working…</div>
+      </div>
+    </div>
+
+  </div><!-- /.app -->
+
+  <script src="app.js"></script>
+</body>
+</html>
